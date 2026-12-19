@@ -3,6 +3,10 @@
 A small stand that watches your iPhone while YouTube plays. When the **Skip** button
 appears on an ad, it clicks it for you **wherever YouTube puts it**.
 
+**Watch it work:** [demo video on YouTube](https://www.youtube.com/watch?v=cRKFMMb182I)
+
+[![SkipyTube demo video](https://img.youtube.com/vi/cRKFMMb182I/hqdefault.jpg)](https://www.youtube.com/watch?v=cRKFMMb182I)
+
 ```
    Pi camera ──► Raspberry Pi ──USB──► ESP32 ))) Bluetooth ))) iPhone
    watches the   finds "Skip",         acts as a              AssistiveTouch
