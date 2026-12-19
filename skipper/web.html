@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkipyTube Setup</title>
+<style>
+  :root { --bg:#f6f6f4; --fg:#1d1d1b; --muted:#6b6b66; --card:#fff; --line:#ddd; --accent:#c4302b; --ok:#1f8a3b; --warn:#b25e00; --hl:#fff4d6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161615; --fg:#ececea; --muted:#9a9a94; --card:#222220; --line:#3a3a37; --ok:#4cc46c; --warn:#f0a040; --hl:#3a3120; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 system-ui, sans-serif; }
+  main { max-width: 1150px; margin: 0 auto; padding: 16px; display:grid; gap:16px; grid-template-columns: 1fr; }
+  @media (min-width: 900px) { main { grid-template-columns: 1fr 340px; } }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:16px; }
+  .view { position:relative; user-select:none; touch-action:none; }
+  .view img { width:100%; display:block; border-radius:6px; background:#000; }
+  .view canvas { position:absolute; inset:0; width:100%; height:100%; cursor:crosshair; }
+  .stat { display:flex; justify-content:space-between; gap:8px; padding:3px 0; }
+  .stat b, .stat span:last-child { font-variant-numeric: tabular-nums; text-align:right; }
+  button, select { font:inherit; padding:7px 11px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--fg); cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  label { display:block; margin-top:8px; font-size:13px; color:var(--muted); }
+  input[type=range] { width:100%; }
+  .muted { color:var(--muted); font-size:13px; }
+  .ok { color:var(--ok); font-weight:600; }
+  .warn { color:var(--warn); }
+  #msg { min-height:1.4em; padding:6px 8px; border-radius:6px; }
+  #msg.prompt { background:var(--hl); color:var(--fg); font-weight:600; }
+  ol { padding-left: 18px; margin: 6px 0; }
+  .step { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <div class="card">
+      <h1>SkipyTube</h1>
+      <p class="muted">Green box = Skip found (will click). Orange = best guess, not confident. Blue = search area. Pink H/X/Y/D = calibration points.</p>
+      <div class="view">
+        <img id="cam" src="/stream" alt="Camera view">
+        <canvas id="sel"></canvas>
+      </div>
+      <p id="msg" class="muted"></p>
+      <div class="row">
+        <button id="freeze">Freeze view</button>
+        <button class="primary" id="save" disabled>Save selection as Skip button</button>
+        <button id="setArea" disabled>Set selection as search area</button>
+        <button id="clearArea">Search whole view</button>
+        <button id="clear">Forget all templates</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <b>Teach it the Skip button</b>
+      <ol class="muted">
+        <li>Optional: drag a box around the phone screen and press <i>Set selection as search area</i>.</li>
+        <li>Play videos until an ad shows “Skip”. Press <i>Freeze view</i>.</li>
+        <li>Drag a tight box around the button, press <i>Save selection</i>, then unfreeze.</li>
+        <li>If YouTube restyles the button later, save it again. It keeps every version.</li>
+      </ol>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <div class="stat"><span>Auto-skip</span><b id="en">–</b></div>
+      <div class="stat"><span>Match score</span><b id="score">–</b></div>
+      <div class="stat"><span>Clicks so far</span><b id="clicks">–</b></div>
+      <div class="stat"><span>Templates</span><b id="ntpl">–</b></div>
+      <div class="stat"><span>Mouse</span><span id="mouse">–</span></div>
+      <div class="stat"><span>Calibrated</span><span id="cal">–</span></div>
+      <div class="stat"><span>Last error</span><span id="err" class="warn"></span></div>
+      <div class="stat" id="focusRow" hidden><span>Focus</span><span id="focus"></span></div>
+      <div class="row"><button id="toggle">Pause / resume</button><button id="refocus" hidden>Refocus camera</button></div>
+    </div>
+
+    <div class="card">
+      <b>Calibrate the pointer</b>
+      <p class="muted">For each step: press the button, the pointer moves and the view freezes, then click the <b>centre of the pointer dot</b> in the view.</p>
+      <div class="step"><span>1. Pointer in home corner</span><button data-cal="home">Move</button></div>
+      <div class="step"><span>2. Pointer moved sideways</span><button data-cal="x">Move</button></div>
+      <div class="step"><span>3. Pointer moved up/down</span><button data-cal="y">Move</button></div>
+      <div class="step"><span>4. Pointer moved diagonally</span><button data-cal="xy">Move</button></div>
+      <p class="muted">Check it: turn on test mode and click anywhere in the view. The pointer should land there.</p>
+      <div class="row">
+        <button id="test">Test mode: off</button>
+        <label style="margin:0"><input type="checkbox" id="testTap"> also tap</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <b>Settings</b>
+      <label>Match threshold: <span id="thr_v"></span></label>
+      <input type="range" id="threshold" min="0.4" max="0.95" step="0.01">
+      <label>Cooldown between clicks: <span id="cd_v"></span> s</label>
+      <input type="range" id="cooldown_s" min="1" max="15" step="0.5">
+      <label>Pointer step: <span id="st_v"></span> counts</label>
+      <input type="range" id="step" min="2" max="40" step="1">
+      <label>Step interval: <span id="sd_v"></span> ms</label>
+      <input type="range" id="step_delay_ms" min="8" max="40" step="1">
+      <label>Calibration move distance: <span id="cc_v"></span> counts</label>
+      <input type="range" id="calib_counts" min="100" max="1500" step="50">
+      <label>Home corner (on the phone)</label>
+      <select id="home_corner">
+        <option value="-1,-1">Top-left</option><option value="1,-1">Top-right</option>
+        <option value="-1,1">Bottom-left</option><option value="1,1">Bottom-right</option>
+      </select>
+      <p class="muted">Changing speed, distance or corner means redoing calibration.</p>
+    </div>
+  </aside>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const img = $('cam'), cv = $('sel'), ctx = cv.getContext('2d');
+let drag = null, box = null, frozen = false, pick = null, testMode = false;
+
+function msg(t, prompt) { $('msg').textContent = t; $('msg').className = prompt ? 'prompt' : 'muted'; }
+async function post(path, body) {
+  const r = await fetch(path, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {}) });
+  const j = await r.json();
+  if (!j.ok && j.error) msg('Error: ' + j.error);
+  return j;
+}
+async function setFrozen(f) {
+  frozen = f; await post('/freeze', { frozen });
+  $('freeze').textContent = frozen ? 'Unfreeze view' : 'Freeze view';
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// --- live view: drag = select a box, click = pick a point ---
+function sizeCanvas() { cv.width = cv.clientWidth; cv.height = cv.clientHeight; draw(); }
+function draw() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!box) return;
+  ctx.strokeStyle = '#ff2d55'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+  ctx.strokeRect(box.x, box.y, box.w, box.h);
+}
+function pos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function toFrame(x, y) { return [x * img.naturalWidth / cv.clientWidth, y * img.naturalHeight / cv.clientHeight]; }
+function selected() { return box && box.w > 6 && box.h > 6; }
+
+cv.addEventListener('pointerdown', e => { drag = pos(e); box = null; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  if (!drag) return; const p = pos(e);
+  box = { x: Math.min(drag.x, p.x), y: Math.min(drag.y, p.y), w: Math.abs(p.x - drag.x), h: Math.abs(p.y - drag.y) };
+  draw();
+});
+cv.addEventListener('pointerup', e => {
+  const start = drag; drag = null;
+  if (!selected() && start) { box = null; draw(); onPoint(...toFrame(start.x, start.y)); }
+  $('save').disabled = $('setArea').disabled = !selected();
+});
+window.addEventListener('resize', sizeCanvas);
+img.addEventListener('load', sizeCanvas);
+
+async function onPoint(x, y) {
+  if (pick) {
+    const which = pick; pick = null;
+    const r = await post('/calib/set', { which, x, y });
+    await setFrozen(false);
+    if (r.ok) msg(r.calibrated ? 'Calibration complete. Try test mode to check it.' : `Saved point “${which}”. Next step.`);
+  } else if (testMode) {
+    msg('Moving pointer…');
+    const r = await post('/pointer', { x, y, click: $('testTap').checked });
+    if (r.ok) msg(`Pointer moved (${r.counts[0]}, ${r.counts[1]} counts from the corner). Did it land where you clicked?`);
+  }
+}
+
+// --- buttons ---
+$('freeze').onclick = () => setFrozen(!frozen);
+$('save').onclick = async () => {
+  const [x, y] = toFrame(box.x, box.y), [w, h] = toFrame(box.w, box.h);
+  const r = await post('/template', { box: [x, y, w, h].map(Math.round) });
+  if (r.ok) msg(`Saved ${r.saved}. Unfreeze and wait for the next ad to check it.`);
+  box = null; draw(); $('save').disabled = $('setArea').disabled = true;
+};
+$('setArea').onclick = async () => {
+  const [x, y] = toFrame(box.x, box.y), [w, h] = toFrame(box.w, box.h);
+  const r = await post('/area', { box: [x, y, w, h].map(Math.round) });
+  if (r.ok) msg('Search area set.');
+  box = null; draw(); $('save').disabled = $('setArea').disabled = true;
+};
+$('clearArea').onclick = async () => { if ((await post('/area', { box: null })).ok) msg('Searching the whole view.'); };
+$('clear').onclick = async () => { if (confirm('Delete all saved Skip templates?')) { await post('/clear'); msg('Templates cleared.'); } };
+$('toggle').onclick = () => post('/toggle');
+$('refocus').onclick = () => post('/refocus');
+$('test').onclick = () => {
+  testMode = !testMode; $('test').textContent = 'Test mode: ' + (testMode ? 'on' : 'off');
+  msg(testMode ? 'Test mode: click anywhere in the view.' : '');
+};
+document.querySelectorAll('[data-cal]').forEach(b => b.onclick = async () => {
+  if (frozen) await setFrozen(false);
+  msg('Moving pointer…');
+  const r = await post('/calib/move', { which: b.dataset.cal });
+  if (!r.ok) return;
+  await sleep(700);            // let the camera catch the pointer in its new spot
+  await setFrozen(true);
+  pick = b.dataset.cal;
+  msg('Now click the centre of the pointer dot in the view.', true);
+});
+
+// --- settings ---
+const sliders = { threshold:'thr_v', cooldown_s:'cd_v', step:'st_v', step_delay_ms:'sd_v', calib_counts:'cc_v' };
+let settingsLoaded = false;
+for (const [id, out] of Object.entries(sliders)) {
+  $(id).addEventListener('input', () => { $(out).textContent = $(id).value; });
+  $(id).addEventListener('change', () => post('/settings', { [id]: $(id).value }));
+}
+$('home_corner').onchange = () => post('/settings', { home_corner: $('home_corner').value.split(',').map(Number) });
+
+async function poll() {
+  try {
+    const s = await (await fetch('/status')).json();
+    $('en').textContent = s.enabled ? 'On' : 'Paused';
+    $('score').textContent = s.score.toFixed(2);
+    $('score').className = s.match ? 'ok' : '';
+    $('clicks').textContent = s.clicks;
+    $('ntpl').textContent = s.templates.length || 'none yet';
+    $('mouse').innerHTML = s.mouse === 'connected' ? '<span class="ok">connected</span>' : `<span class="warn">${s.mouse}</span>`;
+    const n = ['home', 'x', 'y', 'xy'].filter(k => k in s.calibration).length;
+    $('cal').innerHTML = s.calibrated ? '<span class="ok">yes</span>' : `<span class="warn">${n}/4 points</span>`;
+    $('err').textContent = s.last_error || '';
+    $('refocus').hidden = $('focusRow').hidden = !s.autofocus;
+    $('focus').textContent = s.focus || '';
+    if (!settingsLoaded) {
+      for (const [id, out] of Object.entries(sliders)) { $(id).value = s.settings[id]; $(out).textContent = s.settings[id]; }
+      $('home_corner').value = s.settings.home_corner.join(',');
+      settingsLoaded = true;
+    }
+  } catch (e) {}
+  setTimeout(poll, 700);
+}
+poll();
+</script>
+</body>
+</html>

@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkipyTube stand preview</title>
+<meta name="claude:search" content="An interactive 3D preview of a 3D-printable camera unit that sits in front of any existing phone stand: a housing for a Raspberry Pi and an ESP32, with a tilt hinge, camera hinge and hooded camera aimed at a phone screen, all on one foot plate. Drag to rotate, switch views, see inside the housing and pull the parts apart. Engineering-datasheet look with a blue title strip and spec panels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0b0f,#e9ecf5);--muted:light-dark(#4a5064,#9aa3bd);
+  --zone:light-dark(#eef2ff,#121a33);--line:light-dark(#d5dcf2,#26304f);--blue:#1240e0;--blue-ink:light-dark(#1240e0,#7d9bff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0}
+header{background:var(--blue);color:#fff}
+header div,main{max-width:1240px;margin:0 auto;padding:0 16px}
+header div{padding-block:18px 16px}
+h1{font-size:clamp(28px,4.2vw,44px);line-height:1.05}
+header p{margin:6px 0 0;max-width:70ch;opacity:.92}
+main{display:grid;gap:16px;padding-block:16px 40px}
+.stage{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.stage{grid-template-columns:minmax(0,1fr) 300px}}
+#view{position:relative;height:min(64vh,620px);min-height:360px;background:var(--zone);border:1px solid var(--line);border-radius:6px;overflow:hidden;touch-action:none}
+#view canvas{display:block;width:100%;height:100%}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
+.tag{position:absolute;left:0;top:0;pointer-events:none;font:600 13px/1.2 Inter,sans-serif;color:var(--ink);background:color-mix(in srgb,var(--bg) 86%,transparent);border:1px solid var(--line);border-left:3px solid var(--c);padding:3px 7px;border-radius:3px;white-space:nowrap;transform:translate(-50%,-130%)}
+.hint{position:absolute;right:10px;bottom:8px;font-size:13px;color:var(--muted)}
+aside{display:grid;gap:12px;align-content:start}
+.panel{background:var(--zone);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.panel h3{font-size:15px;margin-bottom:8px}
+.views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+button{font:500 14px Inter,sans-serif;min-height:40px;border-radius:5px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue-ink);outline-offset:2px}
+label.row{display:flex;align-items:center;gap:10px;min-height:34px;font-size:15px;cursor:pointer}
+label.row input{width:18px;height:18px;accent-color:var(--blue)}
+.sw{width:14px;height:14px;border-radius:3px;background:var(--c);flex:none;border:1px solid #0003}
+input[type=range]{width:100%;accent-color:var(--blue);height:32px}
+.specs{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.spec b{display:block;font:600 28px/1.1 "Space Grotesk",sans-serif;color:var(--blue-ink);margin:4px 0}
+.spec span{font-size:14px;color:var(--muted)}
+.spec h3{font-size:15px}
+section h2{font-size:24px;margin:8px 0 10px}
+ol{margin:0;padding-left:20px;display:grid;gap:8px;max-width:80ch}
+li b{font-weight:600}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div>
+  <h1>SkipyTube camera unit</h1>
+  <p>Works with the phone stand you already have. Your stand sits on a foot plate. In front of it, a housing holds the Pi 3 B+ and ESP32, with a Camera Module 3 on a hinged arm aimed at the screen. Every part is ready to print (STLs in cad/stl/, made by cad/unit.py). It has been printed, assembled and tested.</p>
+</div></header>
+
+<main>
+  <div class="stage">
+    <div id="view"><div id="load">Loading model…</div><div class="hint">Drag to rotate · scroll or pinch to zoom</div></div>
+    <aside>
+      <div class="panel">
+        <h3>View</h3>
+        <div class="views">
+          <button data-v="side">Side</button><button data-v="front">Front</button>
+          <button data-v="top">Top</button><button data-v="back">Back</button>
+        </div>
+      </div>
+      <div class="panel">
+        <label class="row"><input type="checkbox" id="xray"> See inside the housing</label>
+        <label class="row"><input type="checkbox" id="fov" checked> Show what the camera sees</label>
+        <label class="row"><input type="checkbox" id="tags" checked> Labels</label>
+        <h3 style="margin-top:8px">Pull apart</h3>
+        <input type="range" id="explode" min="0" max="1" step="0.01" value="0" aria-label="Pull parts apart">
+      </div>
+      <div class="panel">
+        <h3>Parts</h3>
+        <div id="parts"></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="specs">
+    <div class="panel spec"><h3>Camera unit</h3><b id="unit">136 × 80 mm</b><span id="unitnote">Housing footprint</span></div>
+    <div class="panel spec"><h3>Foot plate</h3><b id="platelen">333 mm long</b><span>Prints in two halves that slot together. Your stand sits on the grip pad against the stop bar.</span></div>
+    <div class="panel spec"><h3>Camera view</h3><b id="camdist">165 mm</b><span id="camview">from the screen</span></div>
+    <div class="panel spec"><h3>Adjustments</h3><b>3 locks</b><span>Slide (knob at the back), tilt hinge (side knob) and camera hinge (knob under the camera). Set them once, then lock them.</span></div>
+  </div>
+
+  <section>
+    <h2>What changed from the all-in-one stand</h2>
+    <ol>
+      <li><b>Any stand and any phone.</b> The grey stand in the model is only an example. Yours sits on the foot plate, pushed against the stop bar.</li>
+      <li><b>The foot plate keeps everything lined up.</b> The stand and the camera are on the same rigid plate, so bumping the desk doesn't throw off calibration. If you move your stand on the plate, calibrate again (2 minutes).</li>
+      <li><b>The Camera Module 3's own cable is long enough.</b> The camera sits just above the Pi.</li>
+      <li><b>The camera is slightly lower than the screen's centre</b>, aimed up at it about 4° off straight-on. I'll switch the calibration to 4 points so it corrects for that angle.</li>
+      <li><b>The camera still sits in front of the screen,</b> but closer: about 13.5 cm out, thanks to the Camera Module 3's wider view, and low rather than over the top. It focuses itself once at startup, and the setup page has a <i>Refocus camera</i> button.</li>
+    </ol>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const PARTS = [
+  {k:'foot_plate', n:'Foot plate', c:'#8f8a80'},
+  {k:'grip_pad', n:'Grip pad', c:'#3b3b40'},
+  {k:'stand', n:'Your stand (example)', c:'#d9d7d2'},
+  {k:'phone', n:'iPhone (14/15/16)', c:'#1b1b1f'},
+  {k:'housing', n:'Housing', c:'#c9c6bf'},
+  {k:'knob', n:'Slide lock knob', c:'#1240e0'},
+  {k:'hinge', n:'Tilt hinge', c:'#1240e0'},
+  {k:'arm', n:'Arm', c:'#5b80ff'},
+  {k:'camera_head', n:'Camera Module 3 head', c:'#2a2f3a'},
+  {k:'hood', n:'Hood', c:'#5b80ff'},
+  {k:'pi', n:'Raspberry Pi 3 B+', c:'#1f8a4c'},
+  {k:'esp32', n:'ESP32', c:'#202a44'},
+];
+const TAGS = [
+  {a:'stand', t:'Your existing stand', c:'#d9d7d2', p:'stand'},
+  {a:'phone', t:'iPhone, landscape', c:'#1b1b1f', p:'phone'},
+  {a:'stop', t:'Stop bar + grip pad', c:'#8f8a80', p:'foot_plate'},
+  {a:'housing', t:'Pi 3 B+ housing', c:'#c9c6bf', p:'housing'},
+  {a:'knob', t:'Slide lock', c:'#1240e0', p:'knob'},
+  {a:'power', t:'Power in', c:'#8f8a80', p:'housing'},
+  {a:'hinge', t:'Tilt hinge', c:'#1240e0', p:'hinge'},
+  {a:'ball', t:'Camera hinge', c:'#5b80ff', p:'arm'},
+  {a:'camera', t:'Camera Module 3 + hood', c:'#2a2f3a', p:'camera_head'},
+  {a:'pi', t:'Pi 3 B+', c:'#1f8a4c', p:'pi'},
+  {a:'esp32', t:'ESP32', c:'#202a44', p:'esp32'},
+];
+// Which way each part moves when pulled apart (mm).
+const MOVE = {housing:[0,0,70], knob:[0,25,95], hinge:[0,0,95], arm:[0,0,120], camera_head:[0,0,145],
+  hood:[0,-30,145], pi:[0,0,30], esp32:[0,0,30], stand:[0,-40,20], phone:[0,-40,60], grip_pad:[0,0,10]};
+
+const view = document.getElementById('view'), load = document.getElementById('load');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(35, 1, 5, 6000);
+cam.up.set(0, 0, 1);
+const controls = new THREE.OrbitControls(cam, renderer.domElement);
+controls.enableDamping = true;
+const target = new THREE.Vector3(0, 60, 60);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8890a0, 0.85));
+const sun = new THREE.DirectionalLight(0xffffff, 0.75);
+sun.position.set(-300, 250, 450);
+scene.add(sun);
+
+const VIEWS = {side:[-720, 0, 40], front:[-80, 650, 230], top:[0, 10, 760], back:[260, -560, 300], home:[-520, 420, 330]};
+let anim = null;
+function goView(v) {
+  const to = new THREE.Vector3(...VIEWS[v]).add(target), from = cam.position.clone(), t0 = performance.now();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  anim = (now) => {
+    const k = reduce ? 1 : Math.min(1, (now - t0) / 600), e = 1 - (1 - k) ** 3;
+    cam.position.lerpVectors(from, to, e);
+    controls.target.copy(target);
+    if (k >= 1) anim = null;
+  };
+}
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => goView(b.dataset.v));
+
+function size() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h, false);
+  cam.aspect = w / h;
+  cam.updateProjectionMatrix();
+}
+const ro = new ResizeObserver(size);
+ro.observe(view);
+
+const meshes = {}, tags = [];
+let meta = null, fovLines = null, screen = null;
+
+function screenTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 472;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 1024, 472);
+  grd.addColorStop(0, '#2b3b5c'); grd.addColorStop(1, '#0f1626');
+  g.fillStyle = grd; g.fillRect(0, 0, 1024, 472);
+  g.fillStyle = '#ffffff22'; g.beginPath(); g.arc(300, 220, 120, 0, 7); g.fill();
+  g.fillStyle = '#ffffff55'; g.fillRect(40, 430, 944, 6);
+  g.fillStyle = '#ffcc00'; g.fillRect(40, 430, 120, 6);
+  g.fillStyle = '#000000b0'; g.fillRect(830, 340, 160, 58);
+  g.fillStyle = '#fff'; g.font = '600 32px Inter, sans-serif'; g.fillText('Skip  ▸|', 852, 380);
+  g.fillStyle = '#ffffffcc'; g.font = '500 22px Inter, sans-serif'; g.fillText('Ad · 0:06', 44, 410);
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function build(data) {
+  meta = data._meta;
+  for (const p of PARTS) {
+    const d = data[p.k];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3));
+    geo.setIndex(d.i);
+    const mat = new THREE.MeshStandardMaterial({color:p.c, flatShading:true, roughness:.75, metalness:.05, transparent:true, opacity:1});
+    meshes[p.k] = new THREE.Mesh(geo, mat);
+    scene.add(meshes[p.k]);
+  }
+  // Screen picture on the phone's front face (an ad showing Skip).
+  const sc = meta.screen, S = new THREE.Vector3(...sc.S), N = new THREE.Vector3(...sc.N);
+  screen = new THREE.Mesh(new THREE.PlaneGeometry(sc.w, sc.h), new THREE.MeshBasicMaterial({map:screenTexture()}));
+  screen.matrixAutoUpdate = false;
+  screen.userData.base = new THREE.Vector3(...sc.c);
+  screen.userData.rot = new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), S, N);
+  scene.add(screen);
+
+  // Camera field of view: lines from the lens to the corners of what it sees on the screen.
+  const L = meta.lens, F = meta.fov, pts = [];
+  for (const c of F) pts.push(...L, ...c);
+  for (let i = 0; i < 4; i++) pts.push(...F[i], ...F[(i + 1) % 4]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  fovLines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color:0xf0a020}));
+  scene.add(fovLines);
+
+  document.getElementById('unit').textContent = `${meta.unit[0]} × ${meta.unit[1]} mm`;
+  document.getElementById('unitnote').textContent = `Housing footprint. The camera head sits ${meta.unit[2]} mm above the desk.`;
+  document.getElementById('platelen').textContent = `${meta.plate_len} mm long`;
+  document.getElementById('camdist').textContent = `${meta.lens_to_screen} mm`;
+  document.getElementById('camview').textContent =
+    `${meta.camera} (${meta.hfov}° wide view), from the screen centre, ${meta.off_axis}° off straight-on. It sees ${meta.view_w[0]}–${meta.view_w[1]} mm across, wider than a Pro Max screen (about 155 mm).`;
+
+  for (const t of TAGS) {
+    const el = document.createElement('div');
+    el.className = 'tag'; el.textContent = t.t; el.style.setProperty('--c', t.c);
+    view.appendChild(el);
+    tags.push({el, a:new THREE.Vector3(...meta.anchors[t.a]), part:t.p});
+  }
+  load.remove();
+  apply();
+}
+
+document.getElementById('parts').innerHTML = PARTS.map(p =>
+  `<label class="row"><input type="checkbox" data-p="${p.k}" checked><span class="sw" style="--c:${p.c}"></span>${p.n}</label>`).join('');
+document.getElementById('parts').addEventListener('change', apply);
+['xray', 'fov', 'tags', 'explode'].forEach(id => document.getElementById(id).addEventListener('input', apply));
+
+function offset(k) {
+  const e = +document.getElementById('explode').value, m = MOVE[k] || [0, 0, 0];
+  return new THREE.Vector3(m[0] * e, m[1] * e, m[2] * e);
+}
+
+function apply() {
+  if (!meta) return;
+  const xray = document.getElementById('xray').checked;
+  for (const p of PARTS) {
+    const m = meshes[p.k];
+    m.visible = document.querySelector(`[data-p="${p.k}"]`).checked;
+    m.position.copy(offset(p.k));
+    const see = xray && p.k === 'housing';
+    m.material.opacity = see ? .2 : 1;
+    m.material.depthWrite = !see;
+  }
+  screen.visible = meshes.phone.visible;
+  screen.matrix.copy(screen.userData.rot).setPosition(screen.userData.base.clone().add(offset('phone')));
+  const apart = +document.getElementById('explode').value > 0;
+  fovLines.visible = document.getElementById('fov').checked && meshes.camera_head.visible && !apart;
+}
+
+const v = new THREE.Vector3();
+function placeTags() {
+  const on = document.getElementById('tags').checked, w = view.clientWidth, h = view.clientHeight;
+  for (const t of tags) {
+    v.copy(t.a).add(offset(t.part)).project(cam);
+    const vis = on && meshes[t.part].visible && v.z < 1;
+    t.el.style.display = vis ? '' : 'none';
+    if (vis) t.el.style.translate = `${(v.x + 1) / 2 * w}px ${(1 - v.y) / 2 * h}px`;
+  }
+}
+
+function frame(now) {
+  if (anim) anim(now);
+  controls.update();
+  renderer.render(scene, cam);
+  placeTags();
+  requestAnimationFrame(frame);
+}
+
+cam.position.set(...VIEWS.home).add(target);
+controls.target.copy(target);
+size();
+requestAnimationFrame(frame);
+
+fetch('model.json').then(async r => {
+  const reader = r.body.getReader(), chunks = [];
+  let got = 0;
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.length;
+    load.textContent = `Loading model… ${Math.round(got / 1024)} KB`;
+  }
+  build(JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer())));
+}).catch(e => { load.textContent = 'Could not load the model: ' + e.message; });
+}
+</script>
+</body>
+</html>
